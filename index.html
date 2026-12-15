@@ -32,6 +32,11 @@
     td:not(:first-child), th:not(:first-child) { white-space: nowrap; }
     td:first-child { overflow-wrap: anywhere; min-width: 100px; }
     .note { margin: 16px 0 0; font-size: .9rem; }
+    dialog { width: min(420px, calc(100% - 32px)); border: 1px solid #dce6df; border-radius: 14px; padding: 20px; color: inherit; }
+    dialog::backdrop { background: #192b2680; }
+    dialog .edit-field { margin-top: 12px; }
+    #edit-error { color: #942424; margin: 12px 0 0; }
+    #edit-error:empty, #history-message:empty { display: none; }
     @media (max-width: 620px) { .fields, .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (max-width: 360px) { .fields, .summary { grid-template-columns: 1fr; } }
   </style>
@@ -74,8 +79,19 @@
 
   <section class="card" aria-labelledby="history-title">
     <h2 id="history-title">İşlem geçmişi</h2>
-    <div class="table-wrap"><table><thead><tr><th scope="col">Ürün</th><th scope="col">İşlem</th><th scope="col">Adet</th><th scope="col">Birim fiyat</th><th scope="col">Kâr / zarar</th><th scope="col">Tarih</th></tr></thead><tbody id="history"></tbody></table></div>
+    <p id="history-message" role="status"></p>
+    <div class="table-wrap"><table><thead><tr><th scope="col">Ürün</th><th scope="col">İşlem</th><th scope="col">Adet</th><th scope="col">Birim fiyat</th><th scope="col">Kâr / zarar</th><th scope="col">Tarih</th><th scope="col">Düzenle</th></tr></thead><tbody id="history"></tbody></table></div>
   </section>
+  <dialog id="edit-dialog" aria-labelledby="edit-title">
+    <form id="edit-entry">
+      <h2 id="edit-title">Kaydı düzenle</h2>
+      <p id="edit-context"></p>
+      <div class="edit-field"><label for="edit-quantity">Adet</label><input id="edit-quantity" type="number" min="1" max="100000" step="1" required></div>
+      <div class="edit-field"><label for="edit-price">Birim fiyat (TL)</label><input id="edit-price" inputmode="decimal" maxlength="11" required></div>
+      <p id="edit-error" role="alert"></p>
+      <div class="actions"><button type="submit">Değişikliği kaydet</button><button id="edit-cancel" type="button">Vazgeç</button></div>
+    </form>
+  </dialog>
   <p class="note">Kayıtlar bu tarayıcıda saklanır. Kâr, satılan adedin ağırlıklı ortalama alış maliyetine göre hesaplanır. Kargo, vergi ve komisyon hesaba dahil değildir.</p>
 </main>
 <script>
@@ -85,6 +101,7 @@ const money = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY
 const element = (id) => document.getElementById(id);
 const formatMoney = (cents) => money.format(cents / 100);
 const productKey = (name) => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('tr-TR');
+let editing;
 
 function priceInCents(raw) {
   const value = raw.trim();
@@ -112,6 +129,10 @@ function summarize(transactions) {
       purchases += amount;
       history.push({ ...entry, profit: null });
       continue;
+    }
+
+    if (entry.quantity > product.quantity) {
+      throw new RangeError('Bu düzeltme “' + product.name + '” için geçmişte yetersiz stok oluşturuyor.');
     }
 
     if (entry.kind === 'remove') {
@@ -203,12 +224,32 @@ function render(transactions, showingExample = false) {
     });
     action.append(button);
   }
-  if (!summary.history.length) showEmpty(history, 6, 'Henüz işlem yok.');
+  if (!summary.history.length) showEmpty(history, 7, 'Henüz işlem yok.');
   const kindLabels = { buy: 'Alış', sell: 'Satış', remove: 'Stok silme' };
-  for (const entry of summary.history.reverse()) {
-    addRow(history, [entry.name, kindLabels[entry.kind], entry.quantity,
+  for (let index = summary.history.length - 1; index >= 0; index -= 1) {
+    const entry = summary.history[index];
+    const row = addRow(history, [entry.name, kindLabels[entry.kind], entry.quantity,
       entry.kind === 'remove' ? '-' : formatMoney(entry.price), entry.profit === null ? '-' : formatMoney(entry.profit),
       new Date(entry.date).toLocaleDateString('tr-TR')]);
+    const action = row.insertCell();
+    if (showingExample || entry.kind === 'remove') {
+      action.textContent = '-';
+      continue;
+    }
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'Düzenle';
+    button.setAttribute('aria-label', entry.name + ' ' + kindLabels[entry.kind].toLocaleLowerCase('tr-TR') + ' kaydını düzenle');
+    button.addEventListener('click', () => {
+      editing = { index, original: JSON.stringify(transactions[index]) };
+      element('edit-context').textContent = entry.name + ' · ' + kindLabels[entry.kind] + ' · ' + new Date(entry.date).toLocaleDateString('tr-TR');
+      element('edit-quantity').value = entry.quantity;
+      element('edit-price').value = (entry.price / 100).toFixed(2).replace('.', ',');
+      element('edit-error').textContent = '';
+      element('history-message').textContent = '';
+      element('edit-dialog').showModal();
+    });
+    action.append(button);
   }
 }
 
@@ -222,9 +263,25 @@ function renderSaved(transactions = readTransactions()) {
   }
 }
 
-async function saveEntry(entry) {
+async function saveEntry(entry, edit) {
   function update() {
     const transactions = readTransactions();
+    if (edit) {
+      const original = transactions[edit.index];
+      if (JSON.stringify(original) !== edit.original) {
+        return 'Bu kayıt başka bir sekmede değişti. Pencereyi kapatıp kaydı tekrar aç.';
+      }
+      transactions[edit.index] = { ...original, ...entry };
+      try {
+        summarize(transactions);
+      } catch (error) {
+        if (error instanceof RangeError) return error.message;
+        throw error;
+      }
+      localStorage.setItem(storageKey, JSON.stringify(transactions));
+      renderSaved(transactions);
+      return;
+    }
     const summary = summarize(transactions);
     const product = summary.products.get(productKey(entry.name));
     if (entry.kind === 'remove' && (product?.quantity !== entry.quantity || element('example').textContent === 'Kayıtlarıma dön')) {
@@ -243,6 +300,29 @@ async function saveEntry(entry) {
     return 'İşlem kaydedilemedi. Tarayıcı depolamasına erişimi kontrol et.';
   }
 }
+
+element('edit-cancel').addEventListener('click', () => element('edit-dialog').close());
+element('edit-entry').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const quantity = Number(element('edit-quantity').value);
+  const price = priceInCents(element('edit-price').value);
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100000 || price === null) {
+    element('edit-error').textContent = 'Geçerli bir adet ve birim fiyat gir.';
+    return;
+  }
+  const submit = event.submitter;
+  if (submit) submit.disabled = true;
+  const error = await saveEntry({ quantity, price }, editing);
+  if (submit) submit.disabled = false;
+  if (error) {
+    element('edit-error').textContent = error;
+    return;
+  }
+  element('edit-dialog').close();
+  element('history-message').textContent = 'Kayıt düzeltildi. Stok ve kâr yeniden hesaplandı.';
+  element('history-message').tabIndex = -1;
+  element('history-message').focus();
+});
 
 element('entry').addEventListener('submit', async (event) => {
   event.preventDefault();

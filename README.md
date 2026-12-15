@@ -6,6 +6,7 @@ Alış ve satışlarını kaydedip kalan stoğu ve satıştan elde edilen kârı
 2. **Örnekle dene** düğmesiyle temsili hesapları gör. Örnek, kendi kayıtlarına eklenmez.
 3. **Kayıtlarıma dön** düğmesine basıp önce ürünün alışını, sonra satışını gir.
 4. **Ürün stokları** bölümünde **Stoğu sil** düğmesiyle ürünün kalan tüm adedini stoktan çıkar. İşlem geçmişe eklenir. Önceki alışlar, satışlar ve satış kârı korunur.
+5. **İşlem geçmişi** bölümünde bir alışın ya da satışın yanında **Düzenle** düğmesine bas. Adedi veya birim fiyatı düzeltip kaydet. Stok ve kâr işlem sırasına göre yeniden hesaplanır. Geçmişte herhangi bir işlem için stok yetersiz kalırsa düzeltme kaydedilmez.
 
 Örnekte 5 adet ürün 50 TL'den alınır ve 2 adet 75 TL'den satılır. Sonuç 3 adet stok, 150 TL satış ve 50 TL kârdır.
 
