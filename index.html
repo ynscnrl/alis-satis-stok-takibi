@@ -21,6 +21,7 @@
     .actions { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; }
     button { cursor: pointer; background: #145745; color: white; border: 1px solid #145745; border-radius: 7px; padding: 8px 14px; font-weight: 650; }
     button[type="button"] { background: white; color: #145745; }
+    button.remove-stock { color: #942424; border-color: #942424; }
     :focus-visible { outline: 3px solid #1c8768; outline-offset: 3px; }
     #message { font-weight: 600; margin: 9px 0 0; }
     #message:empty { margin: 0; }
@@ -67,7 +68,8 @@
 
   <section class="card" aria-labelledby="stock-title">
     <h2 id="stock-title">Ürün stokları</h2>
-    <div class="table-wrap"><table><thead><tr><th scope="col">Ürün</th><th scope="col">Kalan adet</th><th scope="col">Ort. birim maliyet</th></tr></thead><tbody id="stock"></tbody></table></div>
+    <p id="stock-message" role="status" hidden></p>
+    <div class="table-wrap"><table><thead><tr><th scope="col">Ürün</th><th scope="col">Kalan adet</th><th scope="col">Ort. birim maliyet</th><th scope="col">İşlem</th></tr></thead><tbody id="stock"></tbody></table></div>
   </section>
 
   <section class="card" aria-labelledby="history-title">
@@ -112,6 +114,14 @@ function summarize(transactions) {
       continue;
     }
 
+    if (entry.kind === 'remove') {
+      const removedCost = Math.round(product.cost * (entry.quantity / product.quantity));
+      product.quantity -= entry.quantity;
+      product.cost -= removedCost;
+      history.push({ ...entry, profit: null });
+      continue;
+    }
+
     const soldCost = Math.round((product.cost / product.quantity) * entry.quantity);
     product.quantity -= entry.quantity;
     product.cost -= soldCost;
@@ -145,6 +155,7 @@ function showMessage(text, error = false) {
 function addRow(body, contents) {
   const row = body.insertRow();
   for (const value of contents) row.insertCell().textContent = value;
+  return row;
 }
 
 function showEmpty(body, columns, text) {
@@ -153,7 +164,7 @@ function showEmpty(body, columns, text) {
   cell.textContent = text;
 }
 
-function render(transactions) {
+function render(transactions, showingExample = false) {
   const summary = summarize(transactions);
   const products = [...summary.products.values()];
   element('purchases').textContent = formatMoney(summary.purchases);
@@ -167,15 +178,36 @@ function render(transactions) {
   stock.replaceChildren();
   history.replaceChildren();
 
-  if (!products.length) showEmpty(stock, 3, 'Henüz ürün yok.');
-  for (const product of products) {
-    const average = product.quantity ? formatMoney(product.cost / product.quantity) : '—';
-    addRow(stock, [product.name, product.quantity, average]);
+  const inStock = products.filter((product) => product.quantity > 0);
+  if (!inStock.length) showEmpty(stock, 4, 'Stokta ürün yok.');
+  for (const product of inStock) {
+    const average = formatMoney(product.cost / product.quantity);
+    const row = addRow(stock, [product.name, product.quantity, average]);
+    const action = row.insertCell();
+    if (showingExample) {
+      action.textContent = '-';
+      continue;
+    }
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'remove-stock';
+    button.textContent = 'Stoğu sil';
+    button.setAttribute('aria-label', product.name + ' stoğunu sil');
+    button.addEventListener('click', async () => {
+      if (!window.confirm(product.name + ' için kalan ' + product.quantity + ' adet stok silinsin mi? Alış ve satış geçmişi korunur.')) return;
+      const stockMessage = element('stock-message');
+      stockMessage.hidden = false;
+      stockMessage.textContent = await saveEntry({
+        name: product.name, quantity: product.quantity, price: 0, kind: 'remove', date: new Date().toISOString()
+      }) || product.name + ' stoğu silindi.';
+    });
+    action.append(button);
   }
   if (!summary.history.length) showEmpty(history, 6, 'Henüz işlem yok.');
+  const kindLabels = { buy: 'Alış', sell: 'Satış', remove: 'Stok silme' };
   for (const entry of summary.history.reverse()) {
-    addRow(history, [entry.name, entry.kind === 'buy' ? 'Alış' : 'Satış', entry.quantity,
-      formatMoney(entry.price), entry.profit === null ? '—' : formatMoney(entry.profit),
+    addRow(history, [entry.name, kindLabels[entry.kind], entry.quantity,
+      entry.kind === 'remove' ? '-' : formatMoney(entry.price), entry.profit === null ? '-' : formatMoney(entry.profit),
       new Date(entry.date).toLocaleDateString('tr-TR')]);
   }
 }
@@ -195,21 +227,20 @@ async function saveEntry(entry) {
     const transactions = readTransactions();
     const summary = summarize(transactions);
     const product = summary.products.get(productKey(entry.name));
+    if (entry.kind === 'remove' && (product?.quantity !== entry.quantity || element('example').textContent === 'Kayıtlarıma dön')) {
+      return 'Stok görünümü değişti. Kalan adedi kontrol edip tekrar dene.';
+    }
     if (entry.kind === 'sell' && entry.quantity > (product?.quantity ?? 0)) {
-      showMessage('Yetersiz stok. Kalan adet ' + (product?.quantity ?? 0) + '.', true);
-      return;
+      return 'Yetersiz stok. Kalan adet ' + (product?.quantity ?? 0) + '.';
     }
     transactions.push({ ...entry, name: product?.name ?? entry.name });
     localStorage.setItem(storageKey, JSON.stringify(transactions));
-    renderSaved(transactions);
-    element('price').value = '';
-    showMessage('İşlem kaydedildi.');
+    if (element('example').textContent !== 'Kayıtlarıma dön') renderSaved(transactions);
   }
   try {
-    if (navigator.locks) await navigator.locks.request(storageKey, update);
-    else update();
+    return navigator.locks ? await navigator.locks.request(storageKey, update) : update();
   } catch {
-    showMessage('İşlem kaydedilemedi. Tarayıcı depolamasına erişimi kontrol et.', true);
+    return 'İşlem kaydedilemedi. Tarayıcı depolamasına erişimi kontrol et.';
   }
 }
 
@@ -222,7 +253,9 @@ element('entry').addEventListener('submit', async (event) => {
     showMessage('Ürün adını, pozitif tam adet ve 50 veya 50,50 biçiminde birim fiyatı gir.', true);
     return;
   }
-  await saveEntry({ name, quantity, price, kind: element('kind').value, date: new Date().toISOString() });
+  const error = await saveEntry({ name, quantity, price, kind: element('kind').value, date: new Date().toISOString() });
+  if (!error) element('price').value = '';
+  showMessage(error || 'İşlem kaydedildi.', Boolean(error));
 });
 
 element('example').addEventListener('click', () => {
@@ -230,7 +263,8 @@ element('example').addEventListener('click', () => {
   const showingExample = button.textContent === 'Kayıtlarıma dön';
   try {
     if (showingExample) renderSaved();
-    else render(exampleTransactions());
+    else render(exampleTransactions(), true);
+    element('stock-message').hidden = true;
     button.textContent = showingExample ? 'Örnekle dene' : 'Kayıtlarıma dön';
     showMessage(showingExample ? '' : 'Örnek ekranda 3 adet stok ve 50 TL kâr var. Örnek kayıtlar kaydedilmez.');
     element('entry').querySelector('[type="submit"]').disabled = !showingExample;

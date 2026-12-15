@@ -5,6 +5,7 @@ Alış ve satışlarını kaydedip kalan stoğu ve satıştan elde edilen kârı
 1. `index.html` dosyasını tarayıcıda aç.
 2. **Örnekle dene** düğmesiyle temsili hesapları gör. Örnek, kendi kayıtlarına eklenmez.
 3. **Kayıtlarıma dön** düğmesine basıp önce ürünün alışını, sonra satışını gir.
+4. **Ürün stokları** bölümünde **Stoğu sil** düğmesiyle ürünün kalan tüm adedini stoktan çıkar. İşlem geçmişe eklenir. Önceki alışlar, satışlar ve satış kârı korunur.
 
 Örnekte 5 adet ürün 50 TL'den alınır ve 2 adet 75 TL'den satılır. Sonuç 3 adet stok, 150 TL satış ve 50 TL kârdır.
 
