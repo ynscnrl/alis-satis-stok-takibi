@@ -1,3 +1,5 @@
+<img src="logo.png" width="80" height="80" alt="">
+
 # Alış, Satış ve Stok Takibi
 
 [English guide](README.en.md)

@@ -1,3 +1,5 @@
+<img src="logo.png" width="80" height="80" alt="">
+
 # Purchase, Sales and Inventory Tracker
 
 [Türkçe](README.md)
