@@ -1,19 +1,45 @@
 # Alış, Satış ve Stok Takibi
 
-Alış ve satışlarını kaydedip kalan stoğu ve satıştan elde edilen kârı takip etmek için tek sayfalık bir araç.
+Bir ürünün kaç adet kaldığını, kalan stoğun maliyetini ve satıştan ne kadar kâr ettiğini tarayıcıda takip et. Hesap açman veya program kurman gerekmez.
 
-1. `index.html` dosyasını tarayıcıda aç.
-2. **Örnekle dene** düğmesiyle temsili hesapları gör. Örnek, kendi kayıtlarına eklenmez.
-3. **Kayıtlarıma dön** düğmesine basıp önce ürünün alışını, sonra satışını gir.
-4. **Ürün stokları** bölümünde **Stoğu sil** düğmesiyle ürünün kalan tüm adedini stoktan çıkar. İşlem geçmişe eklenir. Önceki alışlar, satışlar ve satış kârı korunur.
-5. **İşlem geçmişi** bölümünde bir alışın ya da satışın yanında **Düzenle** düğmesine bas. Adedi veya birim fiyatı düzeltip kaydet. Stok ve kâr işlem sırasına göre yeniden hesaplanır. Geçmişte herhangi bir işlem için stok yetersiz kalırsa düzeltme kaydedilmez.
+[**Canlı demoyu aç**](https://ynscnrl.github.io/alis-satis-stok-takibi/) · [Son sürümü indir](https://github.com/ynscnrl/alis-satis-stok-takibi/releases/latest) · [Hata bildir veya özellik öner](https://github.com/ynscnrl/alis-satis-stok-takibi/issues/new)
 
-Örnekte 5 adet ürün 50 TL'den alınır ve 2 adet 75 TL'den satılır. Sonuç 3 adet stok, 150 TL satış ve 50 TL kârdır.
+## İlk işlemini kaydet
 
-Satılan ürünlerin maliyeti ağırlıklı ortalama alış fiyatına göre hesaplanır. Stoktan fazla satış kaydedilemez. Tutarlar kargo, vergi ve komisyonu içermez.
+**Örnekle dene** ile kayıtlarına dokunmadan örnek hesapları incele. **Kayıtlarıma dön** ile kendi listene geç. İnternet olmadan kullanmak için sürüm sayfasından `index.html` dosyasını indir ve tarayıcıda aç.
 
-Kayıtlar tarayıcıda yerel olarak saklanır. Tarayıcı verileri temizlenirse kayıtlar silinebilir ve farklı cihazlar arasında eşitlenmez. Dosyayı doğrudan açarken aynı tarayıcıyı ve aynı dosya konumunu kullan.
+1. **Alış** seç. Ürün adını, adedi ve birim fiyatı girip **İşlemi kaydet** düğmesine bas.
+2. **Satış** seç. Listeden aynı ürünü seç, satılan adedi ve birim satış fiyatını gir. Kalan stoktan fazla satış yapamazsın.
+3. **Özet** bölümünde toplam alış, satış, kâr veya zarar ve stok maliyetini kontrol et.
 
+![İşlem formu ve beş adet alış, iki adet satış sonrası özet](ozet.jpg)
+
+## Kâr nasıl hesaplanır?
+
+5 ürünü 50 TL’den alıp 2 ürünü 75 TL’den sattığında satış tutarı 150 TL, satılan ürünlerin maliyeti 100 TL ve gerçekleşen kâr 50 TL olur. Kalan 3 ürünün stok maliyeti 150 TL’dir.
+
+Farklı fiyatlardan alış yaptığında uygulama ağırlıklı ortalama maliyeti kullanır. Örneğin 3 ürünü 50 TL’den, 2 ürünü 75 TL’den alırsan ortalama maliyet (150 + 150) / 5 = 60 TL olur. 80 TL’ye bir satış yaparsan kârın 20 TL’dir. Kargo, vergi ve komisyon bu hesaba dahil değildir.
+
+## Kayıtları düzelt ve yedekle
+
+- **Düzenle** ile alış veya satış adedini ve birim fiyatını değiştirebilirsin. Uygulama işlemleri sırayla yeniden hesaplar. Bir işlemde stok yetersiz kalırsa değişikliği kaydetmez.
+- **Stoğu sil** seçilen ürünün kalan adedini sıfırlar. Önceki işlemler ve satış kârı korunur. Stok silme işlemi geçmişe eklenir.
+- **Yedek indir** tarihli bir JSON dosyası oluşturur. Dosyayı güvenli bir yerde sakla. Örnek modundaysan önce kendi kayıtlarına dön.
+- **Yedekten geri yükle** ile JSON dosyanı seç. Uygulama dosyayı ve stok hareketlerini denetler. **Onay verdiğinde mevcut kayıtların tamamı yedekteki kayıtlarla değiştirilir.** Önce güncel bir yedek indir.
+
+![Stok tablosu, yedekleme düğmeleri ve düzenlenebilir işlem geçmişi](islemler.jpg)
+
+Kayıtlar tarayıcıda yerel olarak saklanır. Tarayıcı verilerini temizlersen kayıtlarını kaybedebilirsin. Canlı demo, yerel dosya, farklı tarayıcılar ve cihazlar arasında otomatik eşitleme yoktur. Yerel dosyayı aynı tarayıcıda ve aynı konumda aç. Taşımadan veya güncellemeden önce yedek al.
+
+## Geri bildirim
+
+[GitHub Issues](https://github.com/ynscnrl/alis-satis-stok-takibi/issues) üzerinden mevcut talepleri inceleyebilir veya [yeni bir kayıt açabilirsin](https://github.com/ynscnrl/alis-satis-stok-takibi/issues/new). Hata bildirirken tarayıcını, izlediğin adımları, beklediğin ve gördüğün sonucu yaz. Örnek rakamlar kullan. Gerçek satış bilgilerini veya yedek dosyanı paylaşma.
+
+İlk kullanıcı talebi olan [yanlış alış veya satış kaydını düzeltme](https://github.com/ynscnrl/alis-satis-stok-takibi/issues/1) v1.1.0 sürümünde çözüldü.
+
+## Testler
+
+Depoyu indirip proje klasöründe Node.js 22 veya üzeriyle `node --test stok.test.cjs` komutunu çalıştır. Ek paket gerekmez. Testler örnek kayıtlarla stok, maliyet, kâr, düzeltme ve yedekleme işlemlerini denetler.
 
 ## Lisans
 
