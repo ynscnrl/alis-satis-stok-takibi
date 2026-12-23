@@ -25,7 +25,9 @@
     :focus-visible { outline: 3px solid #1c8768; outline-offset: 3px; }
     #message { font-weight: 600; margin: 9px 0 0; }
     #message:empty { margin: 0; }
-    #message[data-error="true"] { color: #942424; }
+    #backup-status:empty { display: none; }
+    button:disabled { opacity: .55; cursor: default; }
+    #backup-status[data-error="true"], #message[data-error="true"] { color: #942424; }
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; text-align: left; }
     th, td { padding: 8px; border-bottom: 1px solid #e2e9e4; }
@@ -77,6 +79,17 @@
     <div class="table-wrap"><table><thead><tr><th scope="col">Ürün</th><th scope="col">Kalan adet</th><th scope="col">Ort. birim maliyet</th><th scope="col">İşlem</th></tr></thead><tbody id="stock"></tbody></table></div>
   </section>
 
+  <section class="card" aria-labelledby="backup-title">
+    <h2 id="backup-title">Yedekleme ve geri yükleme</h2>
+    <p>İşlem geçmişini JSON dosyası olarak sakla. Geri yükleme, onayından sonra mevcut kayıtların yerini alır.</p>
+    <div class="actions">
+      <button type="button" id="download">Yedek indir</button>
+      <button type="button" id="restore">Yedekten geri yükle</button>
+      <input type="file" id="backup-file" accept=".json,application/json" hidden style="display:none">
+    </div>
+    <p class="note" id="backup-status" role="status"></p>
+  </section>
+
   <section class="card" aria-labelledby="history-title">
     <h2 id="history-title">İşlem geçmişi</h2>
     <p id="history-message" role="status"></p>
@@ -110,6 +123,12 @@ function priceInCents(raw) {
   return Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
 }
 
+// Maliyeti kuruş cinsinden, yarım kuruşu yukarı yuvarlayarak paylaştır.
+function shareCost(product, quantity) {
+  const units = BigInt(product.quantity);
+  return Number((BigInt(product.cost) * BigInt(quantity) + units / 2n) / units);
+}
+
 function summarize(transactions) {
   const products = new Map();
   const history = [];
@@ -136,19 +155,22 @@ function summarize(transactions) {
     }
 
     if (entry.kind === 'remove') {
-      const removedCost = Math.round(product.cost * (entry.quantity / product.quantity));
+      const removedCost = shareCost(product, entry.quantity);
       product.quantity -= entry.quantity;
       product.cost -= removedCost;
       history.push({ ...entry, profit: null });
       continue;
     }
 
-    const soldCost = Math.round((product.cost / product.quantity) * entry.quantity);
+    const soldCost = shareCost(product, entry.quantity);
     product.quantity -= entry.quantity;
     product.cost -= soldCost;
     revenue += amount;
     profit += amount - soldCost;
     history.push({ ...entry, profit: amount - soldCost });
+  }
+  if (!Number.isSafeInteger(purchases) || !Number.isSafeInteger(revenue)) {
+    throw new RangeError('Toplam tutar güvenli hesaplama sınırını aşıyor.');
   }
   return { products, history, purchases, revenue, profit };
 }
@@ -291,6 +313,7 @@ async function saveEntry(entry, edit) {
       return 'Yetersiz stok. Kalan adet ' + (product?.quantity ?? 0) + '.';
     }
     transactions.push({ ...entry, name: product?.name ?? entry.name });
+    summarize(transactions);
     localStorage.setItem(storageKey, JSON.stringify(transactions));
     if (element('example').textContent !== 'Kayıtlarıma dön') renderSaved(transactions);
   }
@@ -300,6 +323,100 @@ async function saveEntry(entry, edit) {
     return 'İşlem kaydedilemedi. Tarayıcı depolamasına erişimi kontrol et.';
   }
 }
+
+const backupFormat = 'alis-satis-stok-takibi';
+const validDate = value => typeof value === 'string' && Number.isFinite(Date.parse(value))
+  && new Date(value).toISOString() === value;
+
+function validateRecords(records) {
+  if (!Array.isArray(records) || !records.length) throw new Error('Yedekte işlem bulunamadı.');
+  for (const [i, row] of records.entries()) {
+    if (!row || typeof row.name !== 'string' || !row.name.trim() || row.name.length > 70 ||
+        !['buy', 'sell', 'remove'].includes(row.kind) || !validDate(row.date) ||
+        !Number.isInteger(row.quantity) || row.quantity < 1 ||
+        (row.kind !== 'remove' && row.quantity > 100000) ||
+        !Number.isInteger(row.price) || row.price < 0 || row.price > 9999999999 ||
+        (row.kind === 'remove' && row.price !== 0)) {
+      throw new Error((i + 1) + '. işlem geçersiz.');
+    }
+  }
+  summarize(records);
+  return records;
+}
+
+function parseBackup(text) {
+  const data = JSON.parse(text);
+  if (Array.isArray(data)) return validateRecords(data);
+  if (data?.format !== backupFormat || data.version !== 1 || !validDate(data.createdAt)) {
+    throw new Error('Yedek biçimi veya sürümü desteklenmiyor.');
+  }
+  return validateRecords(data.transactions);
+}
+
+function backupStatus(text, error = false) {
+  const status = element('backup-status');
+  status.textContent = text;
+  status.dataset.error = String(error);
+}
+
+element('download').addEventListener('click', () => {
+  try {
+    const transactions = readTransactions();
+    if (!transactions.length) return backupStatus('Yedeklenecek kayıt yok.');
+    validateRecords(transactions);
+    const createdAt = new Date().toISOString();
+    const json = JSON.stringify({ format: backupFormat, version: 1, createdAt, transactions });
+    const link = document.createElement('a');
+    link.download = 'stok-yedek-' + createdAt.replace(/[:.]/g, '-') + '.json';
+    link.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+    try { link.click(); } finally { setTimeout(() => URL.revokeObjectURL(link.href), 30000); }
+    backupStatus(transactions.length + ' işlem için indirme başlatıldı. Dosyayı güvenli bir yerde sakla.');
+  } catch {
+    backupStatus('Yedek oluşturulamadı. Tarayıcı kayıtlarını kontrol et.', true);
+  }
+});
+
+element('restore').addEventListener('click', () => element('backup-file').click());
+element('backup-file').addEventListener('change', async event => {
+  const input = event.target;
+  const file = input.files[0];
+  input.value = '';
+  if (!file) return;
+  const restore = element('restore');
+  restore.disabled = true;
+  element('example').disabled = true;
+  try {
+    const before = localStorage.getItem(storageKey);
+    if (file.size > 32 * 1024 * 1024) throw new Error('Dosya 32 MB sınırını aşıyor.');
+    const records = parseBackup(await file.text());
+    if (element('download').disabled) return;
+    const prompt = file.name + ' dosyasındaki ' + records.length + ' işlem geri yüklensin mi?\n' +
+      'Bu tarayıcıdaki mevcut kayıtların tamamı değiştirilecek. Önce yedek almak için iptal et.';
+    if (!window.confirm(prompt)) return backupStatus('Geri yükleme iptal edildi.');
+    const replace = () => {
+      if (localStorage.getItem(storageKey) !== before) throw new Error('Kayıtlar değişti. Tekrar dene.');
+      localStorage.setItem(storageKey, JSON.stringify(records));
+    };
+    if (navigator.locks) await navigator.locks.request(storageKey, replace);
+    else replace();
+  } catch (error) {
+    const reason = error instanceof SyntaxError ? 'JSON biçimi geçersiz.' :
+      error.name === 'QuotaExceededError' ? 'Tarayıcıda yeterli alan yok.' : error.message;
+    return backupStatus('Geri yüklenemedi. ' + reason, true);
+  } finally {
+    element('example').disabled = false;
+    restore.disabled = element('download').disabled;
+  }
+  try {
+    renderSaved();
+    showMessage('');
+    element('stock-message').hidden = true;
+    element('history-message').textContent = '';
+    backupStatus('Yedek geri yüklendi. Stok ve kâr yeniden hesaplandı.');
+  } catch {
+    backupStatus('Kayıtlar yazıldı ancak görüntülenemedi. Sayfayı yenile.', true);
+  }
+});
 
 element('edit-cancel').addEventListener('click', () => element('edit-dialog').close());
 element('edit-entry').addEventListener('submit', async (event) => {
@@ -345,6 +462,8 @@ element('example').addEventListener('click', () => {
     if (showingExample) renderSaved();
     else render(exampleTransactions(), true);
     element('stock-message').hidden = true;
+    element('download').disabled = element('restore').disabled = !showingExample;
+    backupStatus(showingExample ? '' : 'Örnek modunda yedekleme ve geri yükleme kapalı.');
     button.textContent = showingExample ? 'Örnekle dene' : 'Kayıtlarıma dön';
     showMessage(showingExample ? '' : 'Örnek ekranda 3 adet stok ve 50 TL kâr var. Örnek kayıtlar kaydedilmez.');
     element('entry').querySelector('[type="submit"]').disabled = !showingExample;
