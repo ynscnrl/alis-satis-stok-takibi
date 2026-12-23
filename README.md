@@ -14,3 +14,7 @@ Satılan ürünlerin maliyeti ağırlıklı ortalama alış fiyatına göre hesa
 
 Kayıtlar tarayıcıda yerel olarak saklanır. Tarayıcı verileri temizlenirse kayıtlar silinebilir ve farklı cihazlar arasında eşitlenmez. Dosyayı doğrudan açarken aynı tarayıcıyı ve aynı dosya konumunu kullan.
 
+
+## Lisans
+
+Bu proje [MIT Lisansı](LICENSE) ile lisanslanmıştır.
