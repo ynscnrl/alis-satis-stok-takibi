@@ -1,8 +1,9 @@
 # Alış, Satış ve Stok Takibi
 
+[English guide](README.en.md)
 Bir ürünün kaç adet kaldığını, kalan stoğun maliyetini ve satıştan ne kadar kâr ettiğini tarayıcıda takip et. Hesap açman veya program kurman gerekmez.
 
-[**Canlı demoyu aç**](https://ynscnrl.github.io/alis-satis-stok-takibi/) · [Son sürümü indir](https://github.com/ynscnrl/alis-satis-stok-takibi/releases/latest) · [Hata bildir veya özellik öner](https://github.com/ynscnrl/alis-satis-stok-takibi/issues/new)
+[**Canlı demoyu aç**](https://ynscnrl.github.io/alis-satis-stok-takibi/) · [Son sürümü indir](https://github.com/ynscnrl/alis-satis-stok-takibi/releases/latest) · [Hata bildir veya özellik öner](https://github.com/ynscnrl/alis-satis-stok-takibi/issues/new/choose)
 
 ## İlk işlemini kaydet
 
@@ -33,13 +34,15 @@ Kayıtlar tarayıcıda yerel olarak saklanır. Tarayıcı verilerini temizlersen
 
 ## Geri bildirim
 
-[GitHub Issues](https://github.com/ynscnrl/alis-satis-stok-takibi/issues) üzerinden mevcut talepleri inceleyebilir veya [yeni bir kayıt açabilirsin](https://github.com/ynscnrl/alis-satis-stok-takibi/issues/new). Hata bildirirken tarayıcını, izlediğin adımları, beklediğin ve gördüğün sonucu yaz. Örnek rakamlar kullan. Gerçek satış bilgilerini veya yedek dosyanı paylaşma.
+[GitHub Issues](https://github.com/ynscnrl/alis-satis-stok-takibi/issues) üzerinden mevcut talepleri inceleyebilir veya [yeni bir kayıt açabilirsin](https://github.com/ynscnrl/alis-satis-stok-takibi/issues/new/choose). Hata bildirirken tarayıcını, izlediğin adımları, beklediğin ve gördüğün sonucu yaz. Örnek rakamlar kullan. Gerçek satış bilgilerini veya yedek dosyanı paylaşma.
 
 İlk kullanıcı talebi olan [yanlış alış veya satış kaydını düzeltme](https://github.com/ynscnrl/alis-satis-stok-takibi/issues/1) v1.1.0 sürümünde çözüldü.
 
 ## Testler
 
 Depoyu indirip proje klasöründe Node.js 22 veya üzeriyle `node --test stok.test.cjs` komutunu çalıştır. Ek paket gerekmez. Testler örnek kayıtlarla stok, maliyet, kâr, düzeltme ve yedekleme işlemlerini denetler.
+
+Kod veya belge değişikliği önermeden önce [katkı rehberini](CONTRIBUTING.md) incele.
 
 ## Lisans
 
